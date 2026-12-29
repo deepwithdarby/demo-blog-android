@@ -1,11 +1,9 @@
 package com.chronicle.demo.ui.screens
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,22 +19,16 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.Bookmark
 import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.outlined.ChevronLeft
-import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -45,7 +37,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -58,7 +49,6 @@ import com.chronicle.demo.ui.components.DoubleRuleDivider
 import com.chronicle.demo.ui.components.FramedNewspaperImage
 import com.chronicle.demo.ui.components.NewspaperFooter
 import com.chronicle.demo.ui.components.NewspaperMasthead
-import com.chronicle.demo.ui.components.NewspaperNavBar
 import com.chronicle.demo.ui.components.VintagePaperBackground
 import com.chronicle.demo.ui.theme.EbGaramondFamily
 import com.chronicle.demo.ui.theme.NewspaperColors
@@ -72,10 +62,6 @@ fun HomeScreen(
     uiState: BlogUiState,
     bookmarkedIds: Set<String>,
     vintagePhotos: Boolean,
-    onMenuClick: () -> Unit,
-    onSearchToggle: () -> Unit,
-    onSearchQueryChange: (String) -> Unit,
-    onCategorySelected: (String?) -> Unit,
     onPostClick: (BlogPost) -> Unit,
     onToggleBookmark: (String) -> Unit,
     onRefresh: () -> Unit
@@ -92,68 +78,14 @@ fun HomeScreen(
                 item(key = "masthead") {
                     NewspaperMasthead(
                         blogTitle = uiState.blogTitle,
-                        onTitleClick = {
-                            onCategorySelected(null)
-                            if (uiState.isSearchOpen) onSearchToggle()
-                        }
+                        onTitleClick = onRefresh
                     )
                 }
 
-                item(key = "navbar") {
-                    NewspaperNavBar(
-                        onMenuClick = onMenuClick,
-                        onSearchClick = onSearchToggle
+                item(key = "masthead_rule") {
+                    DoubleRuleDivider(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                     )
-                }
-
-                item(key = "search") {
-                    AnimatedVisibility(visible = uiState.isSearchOpen) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 10.dp)
-                        ) {
-                            OutlinedTextField(
-                                value = uiState.searchQuery,
-                                onValueChange = onSearchQueryChange,
-                                placeholder = {
-                                    Text(
-                                        text = "Search dispatches, topics, or author…",
-                                        fontFamily = EbGaramondFamily,
-                                        fontStyle = FontStyle.Italic,
-                                        color = NewspaperColors.InkMuted
-                                    )
-                                },
-                                singleLine = true,
-                                textStyle = TextStyle(
-                                    fontFamily = EbGaramondFamily,
-                                    fontSize = 17.sp,
-                                    color = NewspaperColors.InkDark
-                                ),
-                                trailingIcon = {
-                                    IconButton(onClick = {
-                                        if (uiState.searchQuery.isNotEmpty()) onSearchQueryChange("")
-                                        else onSearchToggle()
-                                    }) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.Close,
-                                            contentDescription = "Clear search",
-                                            tint = NewspaperColors.InkDark
-                                        )
-                                    }
-                                },
-                                shape = RectangleShape,
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = NewspaperColors.RuleColor,
-                                    unfocusedBorderColor = NewspaperColors.RuleLight,
-                                    focusedContainerColor = NewspaperColors.PaperAlt,
-                                    unfocusedContainerColor = NewspaperColors.PaperAlt,
-                                    cursorColor = NewspaperColors.Accent
-                                ),
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                    }
                 }
 
                 if (uiState.errorMessage != null) {
@@ -200,8 +132,7 @@ fun HomeScreen(
                         }
                     }
                 } else {
-                    // Featured Carousel (FP label posts) — shown when browsing front page
-                    if (uiState.selectedCategory == null && uiState.searchQuery.isBlank() && uiState.featuredPosts.isNotEmpty()) {
+                    if (uiState.featuredPosts.isNotEmpty()) {
                         item(key = "featured_carousel") {
                             FeaturedCarousel(
                                 posts = uiState.featuredPosts,
@@ -211,31 +142,14 @@ fun HomeScreen(
                         }
                     }
 
-                    // Category filter bar
-                    if (uiState.categories.isNotEmpty()) {
-                        item(key = "categories") {
-                            CategoryFilterBar(
-                                selectedCategory = uiState.selectedCategory,
-                                categories = uiState.categories.map { it.name },
-                                onSelect = onCategorySelected
-                            )
-                        }
-                    }
-
-                    // Section header
                     item(key = "section_header") {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp)
+                                .padding(horizontal = 16.dp, vertical = 14.dp)
                         ) {
-                            val sectionTitle = when {
-                                uiState.searchQuery.isNotBlank() -> "SEARCH RESULTS (${uiState.filteredPosts.size})"
-                                uiState.selectedCategory != null -> "SECTION: ${uiState.selectedCategory.uppercase(Locale.US)}"
-                                else -> "LATEST DISPATCHES"
-                            }
                             Text(
-                                text = sectionTitle,
+                                text = "LATEST DISPATCHES",
                                 fontFamily = OswaldFamily,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp,
@@ -247,39 +161,23 @@ fun HomeScreen(
                         }
                     }
 
-                    if (uiState.filteredPosts.isEmpty()) {
-                        item(key = "empty") {
-                            Text(
-                                text = "No articles match your current filter.",
-                                fontFamily = EbGaramondFamily,
-                                fontStyle = FontStyle.Italic,
-                                fontSize = 17.sp,
-                                color = NewspaperColors.InkMuted,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 48.dp, horizontal = 24.dp)
+                    itemsIndexed(
+                        items = uiState.posts,
+                        key = { _, post -> post.id }
+                    ) { index, post ->
+                        ArticleListCard(
+                            post = post,
+                            isBookmarked = post.id in bookmarkedIds,
+                            vintagePhotos = vintagePhotos,
+                            onClick = { onPostClick(post) },
+                            onToggleBookmark = { onToggleBookmark(post.id) }
+                        )
+                        if (index < uiState.posts.lastIndex) {
+                            HorizontalDivider(
+                                color = NewspaperColors.RuleLight,
+                                thickness = 0.8.dp,
+                                modifier = Modifier.padding(horizontal = 16.dp)
                             )
-                        }
-                    } else {
-                        itemsIndexed(
-                            items = uiState.filteredPosts,
-                            key = { _, post -> post.id }
-                        ) { index, post ->
-                            ArticleListCard(
-                                post = post,
-                                isBookmarked = post.id in bookmarkedIds,
-                                vintagePhotos = vintagePhotos,
-                                onClick = { onPostClick(post) },
-                                onToggleBookmark = { onToggleBookmark(post.id) }
-                            )
-                            if (index < uiState.filteredPosts.lastIndex) {
-                                HorizontalDivider(
-                                    color = NewspaperColors.RuleLight,
-                                    thickness = 0.8.dp,
-                                    modifier = Modifier.padding(horizontal = 16.dp)
-                                )
-                            }
                         }
                     }
                 }
@@ -309,117 +207,108 @@ private fun FeaturedCarousel(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 18.dp, bottom = 10.dp),
+            .padding(top = 18.dp, bottom = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Box(modifier = Modifier.fillMaxWidth()) {
-            HorizontalPager(
-                state = pagerState,
-                modifier = Modifier.fillMaxWidth()
-            ) { page ->
-                val post = posts[page]
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onPostClick(post) }
-                        .padding(horizontal = 18.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        text = post.title.uppercase(Locale.US),
-                        fontFamily = OswaldFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 27.sp,
-                        lineHeight = 31.sp,
-                        letterSpacing = 0.8.sp,
-                        color = NewspaperColors.InkDark,
-                        textAlign = TextAlign.Center
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = post.snippet,
-                        fontFamily = EbGaramondFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontStyle = FontStyle.Italic,
-                        fontSize = 15.5.sp,
-                        lineHeight = 21.sp,
-                        color = NewspaperColors.InkDark,
-                        textAlign = TextAlign.Center,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = 6.dp)
-                    )
-                    Spacer(modifier = Modifier.height(14.dp))
-                    if (!post.thumbnailUrl.isNullOrBlank()) {
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier.fillMaxWidth()
+        ) { page ->
+            val post = posts[page]
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onPostClick(post) }
+                    .padding(horizontal = 16.dp)
+            ) {
+                if (!post.thumbnailUrl.isNullOrBlank()) {
+                    Box(modifier = Modifier.fillMaxWidth()) {
                         FramedNewspaperImage(
                             url = post.thumbnailUrl,
                             contentDescription = post.title,
                             vintageFilter = vintagePhotos,
-                            height = 240.dp,
-                            modifier = Modifier.fillMaxWidth()
+                            height = 225.dp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 12.dp, start = 6.dp)
                         )
+                        // Sharp bordered editorial badge overlapping top-left corner
+                        Column(
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .background(NewspaperColors.PaperAlt)
+                                .border(1.2.dp, NewspaperColors.RuleColor, RectangleShape)
+                                .padding(horizontal = 11.dp, vertical = 6.dp)
+                        ) {
+                            Text(
+                                text = "FEATURED",
+                                fontFamily = OswaldFamily,
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 11.sp,
+                                letterSpacing = 1.6.sp,
+                                color = NewspaperColors.InkDark
+                            )
+                            Text(
+                                text = "POST ${page + 1}/${posts.size}",
+                                fontFamily = OswaldFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.5.sp,
+                                letterSpacing = 1.4.sp,
+                                color = NewspaperColors.Accent
+                            )
+                        }
                     }
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
+                } else {
                     Text(
-                        text = "${post.author} · ${post.publishedDisplay} · ${post.readTimeMinutes} MIN READ",
-                        fontFamily = EbGaramondFamily,
-                        fontStyle = FontStyle.Italic,
-                        fontSize = 12.5.sp,
-                        color = NewspaperColors.InkMuted
+                        text = "FEATURED POST ${page + 1}/${posts.size}",
+                        fontFamily = OswaldFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 11.sp,
+                        letterSpacing = 1.6.sp,
+                        color = NewspaperColors.Accent,
+                        modifier = Modifier
+                            .background(NewspaperColors.PaperAlt)
+                            .border(1.dp, NewspaperColors.RuleColor, RectangleShape)
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
                     )
+                    Spacer(modifier = Modifier.height(10.dp))
                 }
-            }
 
-            if (posts.size > 1) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .padding(start = 8.dp, top = 60.dp)
-                        .size(30.dp)
-                        .background(NewspaperColors.PaperBg.copy(alpha = 0.88f))
-                        .border(1.dp, NewspaperColors.RuleColor, RectangleShape)
-                        .clickable {
-                            scope.launch {
-                                val prev = if (pagerState.currentPage == 0) posts.lastIndex else pagerState.currentPage - 1
-                                pagerState.animateScrollToPage(prev)
-                            }
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.ChevronLeft,
-                        contentDescription = "Previous",
-                        tint = NewspaperColors.InkDark,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .padding(end = 8.dp, top = 60.dp)
-                        .size(30.dp)
-                        .background(NewspaperColors.PaperBg.copy(alpha = 0.88f))
-                        .border(1.dp, NewspaperColors.RuleColor, RectangleShape)
-                        .clickable {
-                            scope.launch {
-                                val next = (pagerState.currentPage + 1) % posts.size
-                                pagerState.animateScrollToPage(next)
-                            }
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.ChevronRight,
-                        contentDescription = "Next",
-                        tint = NewspaperColors.InkDark,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
+                Text(
+                    text = "${post.publishedDisplay}  ·  ${post.readTimeMinutes} MIN READ",
+                    fontFamily = OswaldFamily,
+                    fontWeight = FontWeight.Normal,
+                    fontSize = 11.5.sp,
+                    letterSpacing = 1.4.sp,
+                    color = NewspaperColors.InkMuted
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = post.title.uppercase(Locale.US),
+                    fontFamily = OswaldFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 26.sp,
+                    lineHeight = 30.sp,
+                    letterSpacing = 0.5.sp,
+                    color = NewspaperColors.InkDark
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = post.snippet,
+                    fontFamily = EbGaramondFamily,
+                    fontStyle = FontStyle.Italic,
+                    fontSize = 17.sp,
+                    lineHeight = 23.sp,
+                    color = NewspaperColors.Ink,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
 
         if (posts.size > 1) {
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 repeat(posts.size) { i ->
                     val active = pagerState.currentPage == i
@@ -434,55 +323,6 @@ private fun FeaturedCarousel(
             }
         }
     }
-}
-
-@Composable
-private fun CategoryFilterBar(
-    selectedCategory: String?,
-    categories: List<String>,
-    onSelect: (String?) -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        CategoryChip(
-            label = "ALL",
-            selected = selectedCategory == null,
-            onClick = { onSelect(null) }
-        )
-        categories.forEach { cat ->
-            CategoryChip(
-                label = cat.uppercase(Locale.US),
-                selected = selectedCategory.equals(cat, ignoreCase = true),
-                onClick = { onSelect(cat) }
-            )
-        }
-    }
-}
-
-@Composable
-private fun CategoryChip(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    Text(
-        text = label,
-        fontFamily = OswaldFamily,
-        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-        fontSize = 11.5.sp,
-        letterSpacing = 1.4.sp,
-        color = if (selected) NewspaperColors.PaperBg else NewspaperColors.InkDark,
-        modifier = Modifier
-            .background(if (selected) NewspaperColors.InkDark else NewspaperColors.PaperAlt)
-            .border(1.dp, NewspaperColors.RuleColor, RectangleShape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 6.dp)
-    )
 }
 
 @Composable

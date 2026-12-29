@@ -39,37 +39,56 @@ import java.util.Locale
 @Composable
 fun BookmarksScreen(
     posts: List<BlogPost>,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)? = null,
     onPostClick: (BlogPost) -> Unit,
     onRemoveBookmark: (String) -> Unit
 ) {
     VintagePaperBackground {
         Column(modifier = Modifier.fillMaxSize()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                        contentDescription = "Back",
-                        tint = NewspaperColors.InkDark
+            if (onBack != null) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                            contentDescription = "Back",
+                            tint = NewspaperColors.InkDark
+                        )
+                    }
+                    Text(
+                        text = "SAVED DISPATCHES",
+                        fontFamily = OswaldFamily,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 13.sp,
+                        letterSpacing = 2.sp,
+                        color = NewspaperColors.InkDark
                     )
+                    Spacer(modifier = Modifier.size(48.dp))
                 }
-                Text(
-                    text = "SAVED DISPATCHES",
-                    fontFamily = OswaldFamily,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 13.sp,
-                    letterSpacing = 2.sp,
-                    color = NewspaperColors.InkDark
-                )
-                Spacer(modifier = Modifier.size(48.dp))
+                DoubleRuleDivider(modifier = Modifier.padding(horizontal = 16.dp))
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp)
+                ) {
+                    Text(
+                        text = "SAVED CLIPPINGS",
+                        fontFamily = OswaldFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp,
+                        letterSpacing = 2.sp,
+                        color = NewspaperColors.InkDark
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    DoubleRuleDivider()
+                }
             }
-            DoubleRuleDivider(modifier = Modifier.padding(horizontal = 16.dp))
 
             if (posts.isEmpty()) {
                 Column(
