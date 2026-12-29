@@ -13,7 +13,8 @@ data class BlogPost(
     val labels: List<String>,
     val thumbnailUrl: String?,
     val permalink: String,
-    val readTimeMinutes: Int
+    val readTimeMinutes: Int,
+    val commentCount: Int = 0
 ) {
     val isFeatured: Boolean
         get() = labels.any { it.equals("FP", ignoreCase = true) }
@@ -63,7 +64,8 @@ data class CategoryCardItem(
 
 data class ArchiveGroup(
     val monthYear: String,
-    val count: Int
+    val count: Int,
+    val posts: List<BlogPost>
 )
 
 sealed interface ContentBlock {
@@ -80,4 +82,9 @@ enum class ReaderFontSize(val label: String, val bodySp: Float, val lineHeightSp
     SMALL("Small", 16.5f, 25f),
     MEDIUM("Medium", 18.5f, 28.5f),
     LARGE("Large", 21f, 32f)
+}
+
+enum class SortOrder(val label: String) {
+    NEWEST("Newest"),
+    POPULARITY("Popularity")
 }

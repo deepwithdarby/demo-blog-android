@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.Search
@@ -42,6 +43,7 @@ import com.chronicle.demo.ui.theme.CinzelFamily
 import com.chronicle.demo.ui.theme.EbGaramondFamily
 import com.chronicle.demo.ui.theme.NewspaperColors
 import com.chronicle.demo.ui.theme.OswaldFamily
+import com.chronicle.demo.ui.theme.PlayfairDisplayFamily
 import com.chronicle.demo.ui.theme.vintageNewspaperPhotoFilter
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -53,31 +55,34 @@ fun VintagePaperBackground(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
+    val bg = NewspaperColors.PaperBg
+    val isDark = NewspaperColors.isDark
     val speckles = remember {
         val rng = Random(42)
         List(180) {
-            Triple(rng.nextFloat(), rng.nextFloat(), rng.nextFloat() * 0.035f + 0.01f)
+            Triple(rng.nextFloat(), rng.nextFloat(), rng.nextFloat() * 0.03f + 0.008f)
         }
     }
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(NewspaperColors.PaperBg)
+            .background(bg)
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             drawRect(
                 brush = Brush.radialGradient(
-                    colors = listOf(
-                        Color(0x59FFFCF4),
-                        Color(0x40C4B69A)
-                    ),
+                    colors = if (isDark) {
+                        listOf(Color(0x18FFFFFF), Color(0x28000000))
+                    } else {
+                        listOf(Color(0x59FFFCF4), Color(0x40C4B69A))
+                    },
                     center = Offset(size.width / 2f, size.height / 3f),
                     radius = maxOf(size.width, size.height) * 0.85f
                 )
             )
             speckles.forEach { (fx, fy, alpha) ->
                 drawCircle(
-                    color = Color(0xFF3E342A).copy(alpha = alpha),
+                    color = (if (isDark) Color(0xFFE8DFCF) else Color(0xFF3E342A)).copy(alpha = alpha),
                     radius = 1.6f,
                     center = Offset(fx * size.width, fy * size.height)
                 )
@@ -218,6 +223,7 @@ fun NewspaperNavBar(
     }
 }
 
+// Never crops thumbnails — preserves full natural aspect ratio with ContentScale.Fit
 @Composable
 fun FramedNewspaperImage(
     url: String,
@@ -235,16 +241,20 @@ fun FramedNewspaperImage(
             .border(1.dp, NewspaperColors.RuleColor, RectangleShape)
             .padding(4.dp)
             .background(NewspaperColors.PaperAlt)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+        contentAlignment = Alignment.Center
     ) {
         AsyncImage(
             model = url,
             contentDescription = contentDescription,
             colorFilter = filter,
-            contentScale = ContentScale.Crop,
+            contentScale = ContentScale.Fit,
             modifier = Modifier
                 .fillMaxWidth()
-                .then(if (height != null) Modifier.height(height) else Modifier)
+                .then(
+                    if (height != null) Modifier.height(height)
+                    else Modifier.wrapContentHeight()
+                )
         )
     }
 }
@@ -252,6 +262,8 @@ fun FramedNewspaperImage(
 @Composable
 fun NewspaperFooter(
     blogTitle: String,
+    editorialNoteTitle: String = "EDITORIAL NOTE",
+    editorialNoteBody: String = "",
     lastSyncedLabel: String,
     onSyncClick: () -> Unit
 ) {
@@ -262,7 +274,37 @@ fun NewspaperFooter(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         DoubleRuleDivider()
-        Spacer(modifier = Modifier.height(16.dp))
+        if (editorialNoteBody.isNotBlank()) {
+            Spacer(modifier = Modifier.height(16.dp))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(NewspaperColors.PaperAlt)
+                    .border(1.dp, NewspaperColors.RuleColor, RectangleShape)
+                    .padding(14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = editorialNoteTitle.uppercase(Locale.US),
+                    fontFamily = OswaldFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 11.5.sp,
+                    letterSpacing = 1.8.sp,
+                    color = NewspaperColors.Accent
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = editorialNoteBody,
+                    fontFamily = PlayfairDisplayFamily,
+                    fontStyle = FontStyle.Italic,
+                    fontSize = 14.5.sp,
+                    lineHeight = 20.sp,
+                    color = NewspaperColors.InkDark,
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(18.dp))
         Text(
             text = blogTitle.uppercase(Locale.US),
             fontFamily = CinzelFamily,

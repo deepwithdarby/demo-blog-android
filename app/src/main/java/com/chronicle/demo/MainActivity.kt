@@ -111,18 +111,23 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            DemoBlogTheme {
-                DemoBlogRoot()
+            val viewModel: BlogViewModel = viewModel()
+            val darkMode by viewModel.darkMode.collectAsState()
+            DemoBlogTheme(darkMode = darkMode) {
+                DemoBlogRoot(viewModel = viewModel)
             }
         }
     }
 }
 
 @Composable
-private fun DemoBlogRoot(viewModel: BlogViewModel = viewModel()) {
+private fun DemoBlogRoot(viewModel: BlogViewModel) {
     val uiState by viewModel.uiState.collectAsState()
     val bookmarkedIds by viewModel.bookmarkedIds.collectAsState()
     val vintagePhotos by viewModel.vintagePhotos.collectAsState()
+    val darkMode by viewModel.darkMode.collectAsState()
+    val isGridView by viewModel.isGridView.collectAsState()
+    val sortOrder by viewModel.sortOrder.collectAsState()
     val fontSize by viewModel.fontSize.collectAsState()
 
     val navController = rememberNavController()
@@ -158,8 +163,10 @@ private fun DemoBlogRoot(viewModel: BlogViewModel = viewModel()) {
             ) {
                 PreferencesDrawerContent(
                     uiState = uiState,
+                    darkMode = darkMode,
                     vintagePhotos = vintagePhotos,
                     fontSize = fontSize,
+                    onToggleDarkMode = viewModel::setDarkMode,
                     onToggleVintage = viewModel::setVintagePhotos,
                     onFontSizeSelected = viewModel::setFontSize,
                     onSyncNow = {
@@ -213,6 +220,10 @@ private fun DemoBlogRoot(viewModel: BlogViewModel = viewModel()) {
                         uiState = uiState,
                         bookmarkedIds = bookmarkedIds,
                         vintagePhotos = vintagePhotos,
+                        isGridView = isGridView,
+                        sortOrder = sortOrder,
+                        onToggleGridView = viewModel::setGridView,
+                        onSortOrderChange = viewModel::setSortOrder,
                         onPostClick = { post ->
                             navController.navigate("post/${encode(post.id)}")
                         },
@@ -226,6 +237,8 @@ private fun DemoBlogRoot(viewModel: BlogViewModel = viewModel()) {
                         uiState = uiState,
                         bookmarkedIds = bookmarkedIds,
                         vintagePhotos = vintagePhotos,
+                        isGridView = isGridView,
+                        onToggleGridView = viewModel::setGridView,
                         onPostClick = { post ->
                             navController.navigate("post/${encode(post.id)}")
                         },
@@ -261,6 +274,9 @@ private fun DemoBlogRoot(viewModel: BlogViewModel = viewModel()) {
                         uiState = uiState,
                         fontSize = fontSize,
                         vintagePhotos = vintagePhotos,
+                        onPostClick = { post ->
+                            navController.navigate("post/${encode(post.id)}")
+                        },
                         onRefresh = { viewModel.refresh(isUserInitiated = true) }
                     )
                 }
@@ -393,7 +409,7 @@ private fun EditorialBottomBar(
                         modifier = Modifier
                             .clip(RoundedCornerShape(16.dp))
                             .background(
-                                if (selected) NewspaperColors.InkDark.copy(alpha = 0.12f)
+                                if (selected) NewspaperColors.InkDark.copy(alpha = 0.14f)
                                 else NewspaperColors.PaperAlt
                             )
                             .padding(horizontal = 14.dp, vertical = 4.dp),
@@ -426,8 +442,10 @@ private fun EditorialBottomBar(
 @Composable
 private fun PreferencesDrawerContent(
     uiState: BlogUiState,
+    darkMode: Boolean,
     vintagePhotos: Boolean,
     fontSize: ReaderFontSize,
+    onToggleDarkMode: (Boolean) -> Unit,
     onToggleVintage: (Boolean) -> Unit,
     onFontSizeSelected: (ReaderFontSize) -> Unit,
     onSyncNow: () -> Unit
@@ -449,6 +467,31 @@ private fun PreferencesDrawerContent(
         Spacer(modifier = Modifier.height(8.dp))
         DoubleRuleDivider()
         Spacer(modifier = Modifier.height(16.dp))
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = "Dark Mode",
+                fontFamily = EbGaramondFamily,
+                fontSize = 16.5.sp,
+                color = NewspaperColors.InkDark
+            )
+            Switch(
+                checked = darkMode,
+                onCheckedChange = onToggleDarkMode,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = NewspaperColors.PaperAlt,
+                    checkedTrackColor = NewspaperColors.Accent,
+                    uncheckedThumbColor = NewspaperColors.InkMuted,
+                    uncheckedTrackColor = NewspaperColors.PaperBg
+                )
+            )
+        }
 
         Row(
             modifier = Modifier

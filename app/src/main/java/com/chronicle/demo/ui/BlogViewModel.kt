@@ -11,6 +11,7 @@ import com.chronicle.demo.model.BlogPost
 import com.chronicle.demo.model.CategoryCardItem
 import com.chronicle.demo.model.ReaderFontSize
 import com.chronicle.demo.model.SiteMetadata
+import com.chronicle.demo.model.SortOrder
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -37,8 +38,16 @@ data class BlogUiState(
             return if (fp.isNotEmpty()) fp else posts.take(2)
         }
 
-    // Resolves custom category thumbnail from Blogger Layout LinkList3,
-    // falling back to the latest post's image in that category (exact website behavior!)
+    fun sortedPosts(order: SortOrder): List<BlogPost> = when (order) {
+        SortOrder.NEWEST -> posts.sortedByDescending { it.publishedIso }
+        SortOrder.POPULARITY -> posts.sortedWith(
+            compareByDescending<BlogPost> { it.commentCount }
+                .thenByDescending { if (it.isFeatured) 1 else 0 }
+                .thenByDescending { it.readTimeMinutes }
+                .thenByDescending { it.publishedIso }
+        )
+    }
+
     val categories: List<CategoryCardItem>
         get() {
             val counts = linkedMapOf<String, Int>()
@@ -65,13 +74,13 @@ data class BlogUiState(
 
     val archives: List<ArchiveGroup>
         get() {
-            val counts = linkedMapOf<String, Int>()
+            val grouped = linkedMapOf<String, MutableList<BlogPost>>()
             posts.forEach { post ->
                 if (post.monthYearDisplay.isNotBlank()) {
-                    counts[post.monthYearDisplay] = (counts[post.monthYearDisplay] ?: 0) + 1
+                    grouped.getOrPut(post.monthYearDisplay) { mutableListOf() }.add(post)
                 }
             }
-            return counts.entries.map { ArchiveGroup(it.key, it.value) }
+            return grouped.entries.map { ArchiveGroup(it.key, it.value.size, it.value) }
         }
 
     val lastSyncedLabel: String
@@ -91,6 +100,9 @@ class BlogViewModel(application: Application) : AndroidViewModel(application) {
 
     val bookmarkedIds: StateFlow<Set<String>> = prefs.bookmarkedIds
     val vintagePhotos: StateFlow<Boolean> = prefs.vintagePhotos
+    val darkMode: StateFlow<Boolean> = prefs.darkMode
+    val isGridView: StateFlow<Boolean> = prefs.isGridView
+    val sortOrder: StateFlow<SortOrder> = prefs.sortOrder
     val fontSize: StateFlow<ReaderFontSize> = prefs.fontSize
 
     init {
@@ -161,6 +173,9 @@ class BlogViewModel(application: Application) : AndroidViewModel(application) {
 
     fun toggleBookmark(postId: String) = prefs.toggleBookmark(postId)
     fun setVintagePhotos(enabled: Boolean) = prefs.setVintagePhotos(enabled)
+    fun setDarkMode(enabled: Boolean) = prefs.setDarkMode(enabled)
+    fun setGridView(isGrid: Boolean) = prefs.setGridView(isGrid)
+    fun setSortOrder(order: SortOrder) = prefs.setSortOrder(order)
     fun setFontSize(size: ReaderFontSize) = prefs.setFontSize(size)
 
     fun findPostById(id: String): BlogPost? = _uiState.value.posts.firstOrNull { it.id == id }

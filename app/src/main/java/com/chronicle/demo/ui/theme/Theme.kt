@@ -2,8 +2,14 @@ package com.chronicle.demo.ui.theme
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
@@ -15,20 +21,67 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.chronicle.demo.R
 
-// Exact palette extracted from https://cjcjchchccu.blogspot.com/
+data class EditorialPalette(
+    val paperBg: Color,
+    val paperAlt: Color,
+    val ink: Color,
+    val inkDark: Color,
+    val inkMuted: Color,
+    val ruleColor: Color,
+    val ruleLight: Color,
+    val accent: Color,
+    val mastheadInk: Color,
+    val isDark: Boolean
+)
+
+val LightEditorialPalette = EditorialPalette(
+    paperBg = Color(0xFFECE4D2),
+    paperAlt = Color(0xFFF4EEDF),
+    ink = Color(0xFF24201C),
+    inkDark = Color(0xFF161310),
+    inkMuted = Color(0xFF575046),
+    ruleColor = Color(0xFF2C2722),
+    ruleLight = Color(0xFF9E9382),
+    accent = Color(0xFF6B4423),
+    mastheadInk = Color(0xFF1A1714),
+    isDark = false
+)
+
+val DarkEditorialPalette = EditorialPalette(
+    paperBg = Color(0xFF181512),
+    paperAlt = Color(0xFF231F1B),
+    ink = Color(0xFFE6DCCB),
+    inkDark = Color(0xFFF5EFE3),
+    inkMuted = Color(0xFFAFA492),
+    ruleColor = Color(0xFF706556),
+    ruleLight = Color(0xFF403930),
+    accent = Color(0xFFD0985E),
+    mastheadInk = Color(0xFFF5EFE3),
+    isDark = true
+)
+
+val LocalEditorialPalette = compositionLocalOf { LightEditorialPalette }
+
+// Observable holder so existing references to NewspaperColors.* reactively update when dark mode toggles!
 object NewspaperColors {
-    val PaperBg = Color(0xFFECE4D2)
-    val PaperAlt = Color(0xFFF4EEDF)
-    val Ink = Color(0xFF24201C)
-    val InkDark = Color(0xFF161310)
-    val InkMuted = Color(0xFF575046)
-    val RuleColor = Color(0xFF2C2722)
-    val RuleLight = Color(0xFF9E9382)
-    val Accent = Color(0xFF6B4423)
-    val MastheadInk = Color(0xFF1A1714)
+    private var current by mutableStateOf(LightEditorialPalette)
+
+    fun apply(darkMode: Boolean) {
+        current = if (darkMode) DarkEditorialPalette else LightEditorialPalette
+    }
+
+    val isDark: Boolean get() = current.isDark
+    val PaperBg: Color get() = current.paperBg
+    val PaperAlt: Color get() = current.paperAlt
+    val Ink: Color get() = current.ink
+    val InkDark: Color get() = current.inkDark
+    val InkMuted: Color get() = current.inkMuted
+    val RuleColor: Color get() = current.ruleColor
+    val RuleLight: Color get() = current.ruleLight
+    val Accent: Color get() = current.accent
+    val MastheadInk: Color get() = current.mastheadInk
 }
 
-// Exact Google Fonts bundled offline in res/font/
 val CinzelFamily = FontFamily(
     Font(R.font.cinzel_semibold, FontWeight.SemiBold),
     Font(R.font.cinzel_bold, FontWeight.Bold)
@@ -55,7 +108,6 @@ val PlayfairDisplayFamily = FontFamily(
     Font(R.font.playfair_display_bold_italic, FontWeight.Bold, FontStyle.Italic)
 )
 
-// Matches CSS: filter: grayscale(100%) contrast(1.08) sepia(18%);
 fun vintageNewspaperPhotoFilter(): ColorFilter {
     val grayscale = ColorMatrix().apply { setToSaturation(0f) }
     val contrast = 1.08f
@@ -72,80 +124,75 @@ fun vintageNewspaperPhotoFilter(): ColorFilter {
     return ColorFilter.colorMatrix(grayscale)
 }
 
-private val NewspaperColorScheme = lightColorScheme(
-    primary = NewspaperColors.InkDark,
-    onPrimary = NewspaperColors.PaperBg,
-    secondary = NewspaperColors.Accent,
-    onSecondary = NewspaperColors.PaperAlt,
-    background = NewspaperColors.PaperBg,
-    onBackground = NewspaperColors.Ink,
-    surface = NewspaperColors.PaperAlt,
-    onSurface = NewspaperColors.Ink,
-    surfaceVariant = NewspaperColors.PaperBg,
-    onSurfaceVariant = NewspaperColors.InkMuted,
-    outline = NewspaperColors.RuleColor,
-    outlineVariant = NewspaperColors.RuleLight
-)
-
-private val NewspaperTypography = Typography(
-    displayLarge = TextStyle(
-        fontFamily = CinzelFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 42.sp,
-        lineHeight = 44.sp,
-        color = NewspaperColors.MastheadInk
-    ),
-    headlineLarge = TextStyle(
-        fontFamily = OswaldFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 28.sp,
-        lineHeight = 32.sp,
-        letterSpacing = 0.6.sp,
-        color = NewspaperColors.InkDark
-    ),
-    headlineMedium = TextStyle(
-        fontFamily = OswaldFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 22.sp,
-        lineHeight = 26.sp,
-        letterSpacing = 0.5.sp,
-        color = NewspaperColors.InkDark
-    ),
-    titleLarge = TextStyle(
-        fontFamily = PlayfairDisplayFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 20.sp,
-        lineHeight = 26.sp,
-        color = NewspaperColors.InkDark
-    ),
-    bodyLarge = TextStyle(
-        fontFamily = EbGaramondFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 18.sp,
-        lineHeight = 27.sp,
-        color = NewspaperColors.Ink
-    ),
-    bodyMedium = TextStyle(
-        fontFamily = EbGaramondFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 15.5.sp,
-        lineHeight = 22.sp,
-        color = NewspaperColors.Ink
-    ),
-    labelMedium = TextStyle(
-        fontFamily = OswaldFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 12.sp,
-        letterSpacing = 1.6.sp,
-        color = NewspaperColors.InkMuted
-    )
-)
-
 @Composable
-fun DemoBlogTheme(content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = NewspaperColorScheme,
-        typography = NewspaperTypography,
-        content = content
+fun DemoBlogTheme(
+    darkMode: Boolean = false,
+    content: @Composable () -> Unit
+) {
+    NewspaperColors.apply(darkMode)
+    val palette = if (darkMode) DarkEditorialPalette else LightEditorialPalette
+    val colorScheme = if (darkMode) {
+        darkColorScheme(
+            primary = palette.inkDark,
+            onPrimary = palette.paperBg,
+            secondary = palette.accent,
+            onSecondary = palette.paperBg,
+            background = palette.paperBg,
+            onBackground = palette.ink,
+            surface = palette.paperAlt,
+            onSurface = palette.ink,
+            surfaceVariant = palette.paperBg,
+            onSurfaceVariant = palette.inkMuted,
+            outline = palette.ruleColor,
+            outlineVariant = palette.ruleLight
+        )
+    } else {
+        lightColorScheme(
+            primary = palette.inkDark,
+            onPrimary = palette.paperBg,
+            secondary = palette.accent,
+            onSecondary = palette.paperAlt,
+            background = palette.paperBg,
+            onBackground = palette.ink,
+            surface = palette.paperAlt,
+            onSurface = palette.ink,
+            surfaceVariant = palette.paperBg,
+            onSurfaceVariant = palette.inkMuted,
+            outline = palette.ruleColor,
+            outlineVariant = palette.ruleLight
+        )
+    }
+
+    val typography = Typography(
+        displayLarge = TextStyle(
+            fontFamily = CinzelFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = 42.sp,
+            lineHeight = 44.sp,
+            color = palette.mastheadInk
+        ),
+        headlineLarge = TextStyle(
+            fontFamily = OswaldFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = 28.sp,
+            lineHeight = 32.sp,
+            letterSpacing = 0.6.sp,
+            color = palette.inkDark
+        ),
+        bodyLarge = TextStyle(
+            fontFamily = EbGaramondFamily,
+            fontWeight = FontWeight.Normal,
+            fontSize = 18.sp,
+            lineHeight = 27.sp,
+            color = palette.ink
+        )
     )
+
+    CompositionLocalProvider(LocalEditorialPalette provides palette) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = typography,
+            content = content
+        )
+    }
 }

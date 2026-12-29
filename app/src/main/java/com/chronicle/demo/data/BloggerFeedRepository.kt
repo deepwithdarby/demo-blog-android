@@ -87,11 +87,16 @@ class BloggerFeedRepository(
         val editorialBody = editorialEl?.selectFirst(".widget-content")?.text()?.trim().orEmpty()
 
         val profileWidget = doc.selectFirst("#Profile1, .widget.Profile")
-        val authorName = profileWidget?.selectFirst(".profile-name-link")?.text()?.trim().orEmpty()
-        val authorProfileUrl = profileWidget?.selectFirst(".profile-name-link")?.attr("abs:href")
-            ?.trim()?.takeIf { it.isNotEmpty() }
-        val authorPhotoUrl = profileWidget?.selectFirst("img.profile-img, img")?.attr("src")
-            ?.trim()?.takeIf { it.startsWith("http") }
+        val authorName = profileWidget?.selectFirst(".profile-link.g-profile, .profile-name-link, a[rel~=author]")
+            ?.text()?.trim().orEmpty()
+        val authorProfileUrl = profileWidget?.selectFirst(".profile-link.g-profile, .profile-name-link, a[rel~=author]")
+            ?.attr("abs:href")?.trim()?.takeIf { it.isNotEmpty() }
+        // Author Photo widget is an Image widget in right sidebar (fallback to Profile img)
+        val authorPhotoUrl = doc.selectFirst(".col-right .Image img[src], .widget.Image img[src], #Profile1 img[src]")
+            ?.attr("src")
+            ?.trim()
+            ?.let { if (it.startsWith("//")) "https:$it" else it }
+            ?.takeIf { it.startsWith("http") }
 
         val customThumbs = linkedMapOf<String, String>()
         doc.select("#LinkList3 a[data-cat]").forEach { a ->
@@ -243,6 +248,7 @@ class BloggerFeedRepository(
                     ?.let { upgradeBloggerThumbnail(it) }
                 val thumbnail = mediaThumb ?: RichContentParser.extractFirstImageUrl(htmlContent)
                 val permalink = extractAlternateLink(entry)
+                val commentCount = entry.optJSONObject("thr\$total")?.optString("\$t")?.toIntOrNull() ?: 0
 
                 posts.add(
                     BlogPost(
@@ -258,7 +264,8 @@ class BloggerFeedRepository(
                         labels = labels,
                         thumbnailUrl = thumbnail,
                         permalink = permalink,
-                        readTimeMinutes = RichContentParser.estimateReadTimeMinutes(htmlContent)
+                        readTimeMinutes = RichContentParser.estimateReadTimeMinutes(htmlContent),
+                        commentCount = commentCount
                     )
                 )
             }

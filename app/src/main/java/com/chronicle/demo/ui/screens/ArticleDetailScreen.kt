@@ -5,6 +5,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -44,6 +46,7 @@ import com.chronicle.demo.ui.theme.NewspaperColors
 import com.chronicle.demo.ui.theme.OswaldFamily
 import java.util.Locale
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ArticleDetailScreen(
     post: BlogPost,
@@ -138,28 +141,6 @@ fun ArticleDetailScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                if (post.labels.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.Center
-                    ) {
-                        post.labels.forEach { label ->
-                            Text(
-                                text = label.uppercase(Locale.US),
-                                fontFamily = OswaldFamily,
-                                fontSize = 10.sp,
-                                letterSpacing = 1.4.sp,
-                                color = NewspaperColors.Accent,
-                                modifier = Modifier
-                                    .padding(horizontal = 4.dp)
-                                    .border(0.8.dp, NewspaperColors.Accent.copy(alpha = 0.6f), RectangleShape)
-                                    .padding(horizontal = 8.dp, vertical = 3.dp)
-                            )
-                        }
-                    }
-                }
-
                 Spacer(modifier = Modifier.height(16.dp))
                 HorizontalDivider(color = NewspaperColors.RuleLight, thickness = 0.8.dp)
                 Spacer(modifier = Modifier.height(18.dp))
@@ -170,8 +151,41 @@ fun ArticleDetailScreen(
                     vintagePhotos = vintagePhotos
                 )
 
+                // Tags placed at the bottom of the post (per user feedback)
+                if (post.labels.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(22.dp))
+                    HorizontalDivider(color = NewspaperColors.RuleLight, thickness = 0.8.dp)
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = "TAGS",
+                        fontFamily = OswaldFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 11.sp,
+                        letterSpacing = 1.6.sp,
+                        color = NewspaperColors.InkMuted
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        post.labels.forEach { label ->
+                            Text(
+                                text = label.uppercase(Locale.US),
+                                fontFamily = OswaldFamily,
+                                fontSize = 11.sp,
+                                letterSpacing = 1.4.sp,
+                                color = NewspaperColors.Accent,
+                                modifier = Modifier
+                                    .border(0.9.dp, NewspaperColors.Accent.copy(alpha = 0.7f), RectangleShape)
+                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                }
+
                 if (relatedPosts.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(30.dp))
+                    Spacer(modifier = Modifier.height(28.dp))
                     DoubleRuleDivider()
                     Spacer(modifier = Modifier.height(14.dp))
                     Text(
@@ -196,7 +210,6 @@ fun ArticleDetailScreen(
                                     url = rel.thumbnailUrl,
                                     contentDescription = rel.title,
                                     vintageFilter = vintagePhotos,
-                                    height = 68.dp,
                                     modifier = Modifier.width(86.dp)
                                 )
                                 Spacer(modifier = Modifier.width(12.dp))
