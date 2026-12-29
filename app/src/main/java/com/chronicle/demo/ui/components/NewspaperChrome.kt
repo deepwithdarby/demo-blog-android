@@ -15,7 +15,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.Search
@@ -223,7 +226,8 @@ fun NewspaperNavBar(
     }
 }
 
-// Never crops thumbnails — preserves full natural aspect ratio with ContentScale.Fit
+// Tightly hugs the image's exact aspect ratio (matches CSS: width: fit-content; max-width: 100%; margin: 0 auto)
+// Zero cropping AND zero empty left/right pillarbox bars for portrait, square, or landscape photos!
 @Composable
 fun FramedNewspaperImage(
     url: String,
@@ -231,31 +235,38 @@ fun FramedNewspaperImage(
     vintageFilter: Boolean,
     modifier: Modifier = Modifier,
     height: Dp? = null,
+    maxHeight: Dp = 440.dp,
     onClick: (() -> Unit)? = null
 ) {
     val filter = remember(vintageFilter) {
         if (vintageFilter) vintageNewspaperPhotoFilter() else null
     }
     Box(
-        modifier = modifier
-            .border(1.dp, NewspaperColors.RuleColor, RectangleShape)
-            .padding(4.dp)
-            .background(NewspaperColors.PaperAlt)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+        modifier = modifier,
         contentAlignment = Alignment.Center
     ) {
-        AsyncImage(
-            model = url,
-            contentDescription = contentDescription,
-            colorFilter = filter,
-            contentScale = ContentScale.Fit,
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .then(
-                    if (height != null) Modifier.height(height)
-                    else Modifier.wrapContentHeight()
-                )
-        )
+                .wrapContentSize()
+                .border(1.dp, NewspaperColors.RuleColor, RectangleShape)
+                .padding(4.dp)
+                .background(NewspaperColors.PaperAlt)
+                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+            contentAlignment = Alignment.Center
+        ) {
+            AsyncImage(
+                model = url,
+                contentDescription = contentDescription,
+                colorFilter = filter,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .wrapContentWidth()
+                    .then(
+                        if (height != null) Modifier.height(height)
+                        else Modifier.wrapContentHeight().heightIn(max = maxHeight)
+                    )
+            )
+        }
     }
 }
 
