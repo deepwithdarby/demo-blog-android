@@ -194,7 +194,7 @@ fun SearchScreen(
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
-                                    text = "${post.publishedDisplay} · ${post.readTimeMinutes} min read",
+                                    text = "By ${post.author} · ${post.publishedDisplay} · ${post.readTimeMinutes} min read",
                                     fontFamily = EbGaramondFamily,
                                     fontStyle = FontStyle.Italic,
                                     fontSize = 12.5.sp,

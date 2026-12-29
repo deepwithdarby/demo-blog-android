@@ -5,10 +5,12 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.chronicle.demo.data.BloggerFeedRepository
 import com.chronicle.demo.data.PreferencesStore
+import com.chronicle.demo.model.ArchiveGroup
 import com.chronicle.demo.model.BlogPage
 import com.chronicle.demo.model.BlogPost
-import com.chronicle.demo.model.CategoryCount
+import com.chronicle.demo.model.CategoryCardItem
 import com.chronicle.demo.model.ReaderFontSize
+import com.chronicle.demo.model.SiteMetadata
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,9 +25,7 @@ data class BlogUiState(
     val blogSubtitle: String = "",
     val posts: List<BlogPost> = emptyList(),
     val pages: List<BlogPage> = emptyList(),
-    val selectedCategory: String? = null,
-    val searchQuery: String = "",
-    val isSearchOpen: Boolean = false,
+    val siteMetadata: SiteMetadata = SiteMetadata(),
     val isLoadingInitial: Boolean = true,
     val isRefreshing: Boolean = false,
     val errorMessage: String? = null,
@@ -37,37 +37,41 @@ data class BlogUiState(
             return if (fp.isNotEmpty()) fp else posts.take(2)
         }
 
-    val categories: List<CategoryCount>
+    // Resolves custom category thumbnail from Blogger Layout LinkList3,
+    // falling back to the latest post's image in that category (exact website behavior!)
+    val categories: List<CategoryCardItem>
         get() {
             val counts = linkedMapOf<String, Int>()
+            val latestThumbs = linkedMapOf<String, String>()
             posts.forEach { post ->
                 post.labels.forEach { label ->
                     counts[label] = (counts[label] ?: 0) + 1
+                    if (latestThumbs[label] == null && !post.thumbnailUrl.isNullOrBlank()) {
+                        latestThumbs[label] = post.thumbnailUrl
+                    }
                 }
             }
             return counts.entries
                 .sortedByDescending { it.value }
-                .map { CategoryCount(it.key, it.value) }
+                .map { (name, count) ->
+                    val customUrl = siteMetadata.customCategoryThumbs[name.trim().lowercase(Locale.US)]
+                    CategoryCardItem(
+                        name = name,
+                        count = count,
+                        thumbnailUrl = customUrl ?: latestThumbs[name]
+                    )
+                }
         }
 
-    val filteredPosts: List<BlogPost>
+    val archives: List<ArchiveGroup>
         get() {
-            val byCategory = if (selectedCategory == null) {
-                posts
-            } else {
-                posts.filter { p -> p.labels.any { it.equals(selectedCategory, ignoreCase = true) } }
-            }
-            val q = searchQuery.trim().lowercase(Locale.US)
-            return if (q.isEmpty()) {
-                byCategory
-            } else {
-                byCategory.filter { p ->
-                    p.title.lowercase(Locale.US).contains(q) ||
-                        p.snippet.lowercase(Locale.US).contains(q) ||
-                        p.labels.any { it.lowercase(Locale.US).contains(q) } ||
-                        p.author.lowercase(Locale.US).contains(q)
+            val counts = linkedMapOf<String, Int>()
+            posts.forEach { post ->
+                if (post.monthYearDisplay.isNotBlank()) {
+                    counts[post.monthYearDisplay] = (counts[post.monthYearDisplay] ?: 0) + 1
                 }
             }
+            return counts.entries.map { ArchiveGroup(it.key, it.value) }
         }
 
     val lastSyncedLabel: String
@@ -98,6 +102,7 @@ class BlogViewModel(application: Application) : AndroidViewModel(application) {
                     blogSubtitle = cached.blogSubtitle,
                     posts = cached.posts,
                     pages = cached.pages,
+                    siteMetadata = cached.siteMetadata,
                     syncedAtMillis = cached.syncedAtMillis,
                     isLoadingInitial = false
                 )
@@ -131,6 +136,7 @@ class BlogViewModel(application: Application) : AndroidViewModel(application) {
                         blogSubtitle = snapshot.blogSubtitle,
                         posts = snapshot.posts,
                         pages = snapshot.pages,
+                        siteMetadata = snapshot.siteMetadata,
                         syncedAtMillis = snapshot.syncedAtMillis,
                         isLoadingInitial = false,
                         isRefreshing = false,
@@ -151,24 +157,6 @@ class BlogViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
         }
-    }
-
-    fun selectCategory(category: String?) {
-        _uiState.update { it.copy(selectedCategory = category) }
-    }
-
-    fun toggleSearch() {
-        _uiState.update {
-            val next = !it.isSearchOpen
-            it.copy(
-                isSearchOpen = next,
-                searchQuery = if (!next) "" else it.searchQuery
-            )
-        }
-    }
-
-    fun updateSearchQuery(query: String) {
-        _uiState.update { it.copy(searchQuery = query) }
     }
 
     fun toggleBookmark(postId: String) = prefs.toggleBookmark(postId)

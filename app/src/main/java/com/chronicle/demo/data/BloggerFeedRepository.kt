@@ -4,9 +4,13 @@ import android.content.Context
 import com.chronicle.demo.model.BlogFeedSnapshot
 import com.chronicle.demo.model.BlogPage
 import com.chronicle.demo.model.BlogPost
+import com.chronicle.demo.model.SiteMetadata
+import com.chronicle.demo.model.SocialLink
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
+import org.jsoup.Jsoup
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -22,6 +26,7 @@ class BloggerFeedRepository(
     private val postsCacheFile = File(cacheDir, "posts.json")
     private val pagesCacheFile = File(cacheDir, "pages.json")
     private val metaCacheFile = File(cacheDir, "meta.json")
+    private val siteMetaCacheFile = File(cacheDir, "site_meta.json")
 
     fun loadCachedSnapshot(): BlogFeedSnapshot? {
         if (!postsCacheFile.exists()) return null
@@ -31,7 +36,10 @@ class BloggerFeedRepository(
             val syncedAt = if (metaCacheFile.exists()) {
                 JSONObject(metaCacheFile.readText()).optLong("syncedAt", 0L)
             } else 0L
-            parseSnapshot(postsJson, pagesJson, syncedAt)
+            val siteMeta = if (siteMetaCacheFile.exists()) {
+                decodeSiteMetadata(siteMetaCacheFile.readText())
+            } else SiteMetadata()
+            parseSnapshot(postsJson, pagesJson, siteMeta, syncedAt)
         }.getOrNull()
     }
 
@@ -40,22 +48,162 @@ class BloggerFeedRepository(
             val postsUrl = "$blogBaseUrl/feeds/posts/default?alt=json&max-results=100"
             val pagesUrl = "$blogBaseUrl/feeds/pages/default?alt=json&max-results=50"
 
-            val postsRaw = httpGet(postsUrl)
-            val pagesRaw = runCatching { httpGet(pagesUrl) }.getOrNull()
+            val postsRaw = httpGet(postsUrl, accept = "application/json")
+            val pagesRaw = runCatching { httpGet(pagesUrl, accept = "application/json") }.getOrNull()
+            val siteMeta = runCatching {
+                val homeHtml = httpGet(blogBaseUrl, accept = "text/html")
+                parseSiteMetadata(homeHtml)
+            }.getOrElse {
+                if (siteMetaCacheFile.exists()) {
+                    runCatching { decodeSiteMetadata(siteMetaCacheFile.readText()) }.getOrDefault(SiteMetadata())
+                } else SiteMetadata()
+            }
             val now = System.currentTimeMillis()
 
-            // Persist for instant offline startup
             postsCacheFile.writeText(postsRaw)
             if (pagesRaw != null) pagesCacheFile.writeText(pagesRaw)
+            siteMetaCacheFile.writeText(encodeSiteMetadata(siteMeta))
             metaCacheFile.writeText(JSONObject().put("syncedAt", now).toString())
 
-            parseSnapshot(postsRaw, pagesRaw, now)
+            parseSnapshot(postsRaw, pagesRaw, siteMeta, now)
         }
+    }
+
+    private fun parseSiteMetadata(html: String): SiteMetadata {
+        val doc = Jsoup.parse(html, blogBaseUrl)
+
+        val kicker = doc.selectFirst("#Text1 .widget-content, .masthead-kicker .widget-content")
+            ?.text()?.trim()?.takeIf { it.isNotEmpty() }
+            ?: "THE DAILY CHRONICLE & JOURNAL"
+
+        val welcomeTitle = doc.selectFirst("#Text2 h3.title, .col-left .Text h3.title")
+            ?.text()?.trim().orEmpty()
+        val welcomeBody = doc.selectFirst("#Text2 .widget-content, .col-left .Text .widget-content")
+            ?.text()?.trim().orEmpty()
+
+        val editorialEl = doc.select(".col-right .Text").firstOrNull()
+        val editorialTitle = editorialEl?.selectFirst("h3.title")?.text()?.trim()
+            ?.takeIf { it.isNotEmpty() } ?: "EDITORIAL NOTE"
+        val editorialBody = editorialEl?.selectFirst(".widget-content")?.text()?.trim().orEmpty()
+
+        val profileWidget = doc.selectFirst("#Profile1, .widget.Profile")
+        val authorName = profileWidget?.selectFirst(".profile-name-link")?.text()?.trim().orEmpty()
+        val authorProfileUrl = profileWidget?.selectFirst(".profile-name-link")?.attr("abs:href")
+            ?.trim()?.takeIf { it.isNotEmpty() }
+        val authorPhotoUrl = profileWidget?.selectFirst("img.profile-img, img")?.attr("src")
+            ?.trim()?.takeIf { it.startsWith("http") }
+
+        val customThumbs = linkedMapOf<String, String>()
+        doc.select("#LinkList3 a[data-cat]").forEach { a ->
+            val cat = a.attr("data-cat").trim().lowercase(Locale.US)
+            val href = a.attr("href").trim()
+            if (cat.isNotEmpty() && href.startsWith("http")) {
+                customThumbs[cat] = href
+            }
+        }
+
+        val socials = mutableListOf<SocialLink>()
+        doc.select(".footer-social a[href], #LinkList2 a[href], .social-links a[href]").forEach { a ->
+            val href = a.attr("href").trim()
+            if (href.startsWith("http")) {
+                val label = a.attr("aria-label").trim()
+                    .ifEmpty { a.attr("title").trim() }
+                    .ifEmpty { a.text().trim() }
+                    .ifEmpty { inferSocialName(href) }
+                if (socials.none { it.url.equals(href, ignoreCase = true) }) {
+                    socials.add(SocialLink(label, href))
+                }
+            }
+        }
+
+        return SiteMetadata(
+            kicker = kicker,
+            welcomeTitle = welcomeTitle,
+            welcomeBody = welcomeBody,
+            editorialNoteTitle = editorialTitle,
+            editorialNoteBody = editorialBody,
+            authorName = authorName,
+            authorPhotoUrl = authorPhotoUrl,
+            authorProfileUrl = authorProfileUrl,
+            customCategoryThumbs = customThumbs,
+            socialLinks = socials
+        )
+    }
+
+    private fun inferSocialName(url: String): String {
+        val low = url.lowercase(Locale.US)
+        return when {
+            "facebook" in low -> "Facebook"
+            "x.com" in low || "twitter" in low -> "X / Twitter"
+            "instagram" in low -> "Instagram"
+            "youtube" in low -> "YouTube"
+            "linkedin" in low -> "LinkedIn"
+            else -> "Link"
+        }
+    }
+
+    private fun encodeSiteMetadata(meta: SiteMetadata): String {
+        val obj = JSONObject()
+        obj.put("kicker", meta.kicker)
+        obj.put("welcomeTitle", meta.welcomeTitle)
+        obj.put("welcomeBody", meta.welcomeBody)
+        obj.put("editorialNoteTitle", meta.editorialNoteTitle)
+        obj.put("editorialNoteBody", meta.editorialNoteBody)
+        obj.put("authorName", meta.authorName)
+        obj.put("authorPhotoUrl", meta.authorPhotoUrl ?: JSONObject.NULL)
+        obj.put("authorProfileUrl", meta.authorProfileUrl ?: JSONObject.NULL)
+
+        val thumbsObj = JSONObject()
+        meta.customCategoryThumbs.forEach { (k, v) -> thumbsObj.put(k, v) }
+        obj.put("customCategoryThumbs", thumbsObj)
+
+        val socialsArr = JSONArray()
+        meta.socialLinks.forEach { s ->
+            socialsArr.put(JSONObject().put("name", s.name).put("url", s.url))
+        }
+        obj.put("socialLinks", socialsArr)
+        return obj.toString()
+    }
+
+    private fun decodeSiteMetadata(raw: String): SiteMetadata {
+        val obj = JSONObject(raw)
+        val thumbs = linkedMapOf<String, String>()
+        obj.optJSONObject("customCategoryThumbs")?.let { t ->
+            val keys = t.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                val v = t.optString(k)
+                if (v.isNotEmpty()) thumbs[k] = v
+            }
+        }
+        val socials = mutableListOf<SocialLink>()
+        obj.optJSONArray("socialLinks")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val s = arr.optJSONObject(i) ?: continue
+                val url = s.optString("url")
+                if (url.isNotEmpty()) {
+                    socials.add(SocialLink(s.optString("name", inferSocialName(url)), url))
+                }
+            }
+        }
+        return SiteMetadata(
+            kicker = obj.optString("kicker", "THE DAILY CHRONICLE & JOURNAL"),
+            welcomeTitle = obj.optString("welcomeTitle"),
+            welcomeBody = obj.optString("welcomeBody"),
+            editorialNoteTitle = obj.optString("editorialNoteTitle", "EDITORIAL NOTE"),
+            editorialNoteBody = obj.optString("editorialNoteBody"),
+            authorName = obj.optString("authorName"),
+            authorPhotoUrl = obj.optString("authorPhotoUrl").takeIf { it.isNotEmpty() && it != "null" },
+            authorProfileUrl = obj.optString("authorProfileUrl").takeIf { it.isNotEmpty() && it != "null" },
+            customCategoryThumbs = thumbs,
+            socialLinks = socials
+        )
     }
 
     private fun parseSnapshot(
         postsRaw: String,
         pagesRaw: String?,
+        siteMetadata: SiteMetadata,
         syncedAtMillis: Long
     ): BlogFeedSnapshot {
         val postsRoot = JSONObject(postsRaw).getJSONObject("feed")
@@ -94,7 +242,6 @@ class BloggerFeedRepository(
                 val mediaThumb = entry.optJSONObject("media\$thumbnail")?.optString("url")
                     ?.let { upgradeBloggerThumbnail(it) }
                 val thumbnail = mediaThumb ?: RichContentParser.extractFirstImageUrl(htmlContent)
-
                 val permalink = extractAlternateLink(entry)
 
                 posts.add(
@@ -102,11 +249,12 @@ class BloggerFeedRepository(
                         id = id,
                         title = title,
                         htmlContent = htmlContent,
-                        snippet = RichContentParser.extractPlainSnippet(htmlContent, 190),
+                        snippet = RichContentParser.extractPlainSnippet(htmlContent, 200),
                         author = author,
                         publishedIso = publishedIso,
                         updatedIso = updatedIso,
-                        publishedDisplay = formatBloggerDate(publishedIso),
+                        publishedDisplay = formatBloggerDate(publishedIso, "MMMM d, yyyy"),
+                        monthYearDisplay = formatBloggerDate(publishedIso, "MMMM yyyy"),
                         labels = labels,
                         thumbnailUrl = thumbnail,
                         permalink = permalink,
@@ -133,7 +281,7 @@ class BloggerFeedRepository(
                             title = title,
                             htmlContent = htmlContent,
                             updatedIso = updatedIso,
-                            updatedDisplay = formatBloggerDate(updatedIso),
+                            updatedDisplay = formatBloggerDate(updatedIso, "MMMM d, yyyy"),
                             permalink = extractAlternateLink(entry)
                         )
                     )
@@ -146,6 +294,7 @@ class BloggerFeedRepository(
             blogSubtitle = blogSubtitle,
             posts = posts,
             pages = pages,
+            siteMetadata = siteMetadata,
             syncedAtMillis = syncedAtMillis
         )
     }
@@ -168,18 +317,18 @@ class BloggerFeedRepository(
             .let { if (it.startsWith("//")) "https:$it" else it }
     }
 
-    private fun httpGet(urlString: String): String {
+    private fun httpGet(urlString: String, accept: String): String {
         val conn = (URL(urlString).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 15_000
             readTimeout = 20_000
-            setRequestProperty("Accept", "application/json")
+            setRequestProperty("Accept", accept)
             setRequestProperty("User-Agent", "DemoBlogAndroid/1.0")
         }
         try {
             val code = conn.responseCode
             if (code !in 200..299) {
-                throw IllegalStateException("Feed request failed with HTTP $code")
+                throw IllegalStateException("Request failed with HTTP $code")
             }
             return conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
         } finally {
@@ -187,7 +336,7 @@ class BloggerFeedRepository(
         }
     }
 
-    private fun formatBloggerDate(iso: String): String {
+    private fun formatBloggerDate(iso: String, outputPattern: String): String {
         if (iso.isBlank()) return ""
         val patterns = listOf(
             "yyyy-MM-dd'T'HH:mm:ss.SSSXXX",
@@ -202,7 +351,7 @@ class BloggerFeedRepository(
                 }.parse(iso)
             }.getOrNull()
             if (parsed != null) {
-                return SimpleDateFormat("MMMM d, yyyy", Locale.US).format(parsed).uppercase(Locale.US)
+                return SimpleDateFormat(outputPattern, Locale.US).format(parsed).uppercase(Locale.US)
             }
         }
         return iso.take(10)

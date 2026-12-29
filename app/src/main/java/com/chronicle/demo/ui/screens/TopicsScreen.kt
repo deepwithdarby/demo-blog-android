@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,11 +19,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.Bookmark
-import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,7 +32,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.chronicle.demo.model.BlogPost
@@ -84,7 +81,7 @@ fun TopicsScreen(
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     DoubleRuleDivider()
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
                 }
 
                 if (uiState.categories.isEmpty()) {
@@ -104,10 +101,40 @@ fun TopicsScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable { selectedTopic = cat.name }
-                                .padding(vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                                .padding(vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
+                            // Category thumbnail matching website's .category-card .category-thumb
+                            if (!cat.thumbnailUrl.isNullOrBlank()) {
+                                FramedNewspaperImage(
+                                    url = cat.thumbnailUrl,
+                                    contentDescription = cat.name,
+                                    vintageFilter = vintagePhotos,
+                                    height = 64.dp,
+                                    modifier = Modifier.width(68.dp)
+                                )
+                            } else {
+                                // Vintage placeholder matching Blogger SVG fallback
+                                Box(
+                                    modifier = Modifier
+                                        .size(width = 68.dp, height = 64.dp)
+                                        .background(NewspaperColors.PaperAlt)
+                                        .border(1.dp, NewspaperColors.RuleColor, RectangleShape)
+                                        .padding(6.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = cat.name.take(2).uppercase(Locale.US),
+                                        fontFamily = OswaldFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 18.sp,
+                                        color = NewspaperColors.InkMuted
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.width(14.dp))
+
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = cat.name.uppercase(Locale.US),
@@ -121,29 +148,28 @@ fun TopicsScreen(
                                     text = "${cat.count} ${if (cat.count == 1) "dispatch" else "dispatches"}",
                                     fontFamily = EbGaramondFamily,
                                     fontStyle = FontStyle.Italic,
-                                    fontSize = 14.sp,
+                                    fontSize = 14.5.sp,
                                     color = NewspaperColors.InkMuted
                                 )
                             }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = cat.count.toString(),
-                                    fontFamily = OswaldFamily,
-                                    fontSize = 13.sp,
-                                    color = NewspaperColors.InkDark,
-                                    modifier = Modifier
-                                        .background(NewspaperColors.PaperAlt)
-                                        .border(1.dp, NewspaperColors.RuleColor, RectangleShape)
-                                        .padding(horizontal = 8.dp, vertical = 2.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                                    contentDescription = null,
-                                    tint = NewspaperColors.InkMuted,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
+
+                            Text(
+                                text = cat.count.toString(),
+                                fontFamily = OswaldFamily,
+                                fontSize = 13.sp,
+                                color = NewspaperColors.InkDark,
+                                modifier = Modifier
+                                    .background(NewspaperColors.PaperAlt)
+                                    .border(1.dp, NewspaperColors.RuleColor, RectangleShape)
+                                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = NewspaperColors.InkMuted,
+                                modifier = Modifier.size(20.dp)
+                            )
                         }
                         if (idx < uiState.categories.lastIndex) {
                             HorizontalDivider(color = NewspaperColors.RuleLight, thickness = 0.7.dp)
@@ -203,66 +229,13 @@ fun TopicsScreen(
                 }
 
                 itemsIndexed(topicPosts, key = { _, p -> p.id }) { idx, post ->
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onPostClick(post) }
-                            .padding(horizontal = 16.dp, vertical = 14.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "${post.publishedDisplay} · ${post.readTimeMinutes} MIN READ",
-                                fontFamily = OswaldFamily,
-                                fontSize = 11.sp,
-                                letterSpacing = 1.2.sp,
-                                color = NewspaperColors.InkMuted
-                            )
-                            IconButton(
-                                onClick = { onToggleBookmark(post.id) },
-                                modifier = Modifier.size(28.dp)
-                            ) {
-                                Icon(
-                                    imageVector = if (post.id in bookmarkedIds) Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder,
-                                    contentDescription = "Bookmark",
-                                    tint = if (post.id in bookmarkedIds) NewspaperColors.Accent else NewspaperColors.InkMuted,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = post.title.uppercase(Locale.US),
-                            fontFamily = OswaldFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 20.sp,
-                            lineHeight = 24.sp,
-                            color = NewspaperColors.InkDark
-                        )
-                        if (!post.thumbnailUrl.isNullOrBlank()) {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            FramedNewspaperImage(
-                                url = post.thumbnailUrl,
-                                contentDescription = post.title,
-                                vintageFilter = vintagePhotos,
-                                height = 155.dp,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = post.snippet,
-                            fontFamily = EbGaramondFamily,
-                            fontSize = 16.sp,
-                            lineHeight = 22.sp,
-                            color = NewspaperColors.Ink,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                    ArticleListCard(
+                        post = post,
+                        isBookmarked = post.id in bookmarkedIds,
+                        vintagePhotos = vintagePhotos,
+                        onClick = { onPostClick(post) },
+                        onToggleBookmark = { onToggleBookmark(post.id) }
+                    )
                     if (idx < topicPosts.lastIndex) {
                         HorizontalDivider(
                             color = NewspaperColors.RuleLight,

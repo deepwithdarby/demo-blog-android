@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -37,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import com.chronicle.demo.model.BlogPost
 import com.chronicle.demo.model.ReaderFontSize
 import com.chronicle.demo.ui.components.DoubleRuleDivider
+import com.chronicle.demo.ui.components.FramedNewspaperImage
 import com.chronicle.demo.ui.components.RichArticleContent
 import com.chronicle.demo.ui.components.VintagePaperBackground
 import com.chronicle.demo.ui.theme.EbGaramondFamily
@@ -58,7 +58,6 @@ fun ArticleDetailScreen(
     val context = LocalContext.current
     VintagePaperBackground {
         Column(modifier = Modifier.fillMaxSize()) {
-            // Top editorial bar
             Column(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier
@@ -185,28 +184,41 @@ fun ArticleDetailScreen(
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     relatedPosts.forEachIndexed { idx, rel ->
-                        Column(
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable { onRelatedClick(rel) }
-                                .padding(vertical = 10.dp)
+                                .padding(vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = rel.title.uppercase(Locale.US),
-                                fontFamily = OswaldFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 17.sp,
-                                lineHeight = 21.sp,
-                                color = NewspaperColors.InkDark
-                            )
-                            Spacer(modifier = Modifier.height(3.dp))
-                            Text(
-                                text = "${rel.publishedDisplay} · ${rel.readTimeMinutes} min read",
-                                fontFamily = EbGaramondFamily,
-                                fontStyle = FontStyle.Italic,
-                                fontSize = 13.sp,
-                                color = NewspaperColors.InkMuted
-                            )
+                            if (!rel.thumbnailUrl.isNullOrBlank()) {
+                                FramedNewspaperImage(
+                                    url = rel.thumbnailUrl,
+                                    contentDescription = rel.title,
+                                    vintageFilter = vintagePhotos,
+                                    height = 68.dp,
+                                    modifier = Modifier.width(86.dp)
+                                )
+                                Spacer(modifier = Modifier.width(12.dp))
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = rel.title.uppercase(Locale.US),
+                                    fontFamily = OswaldFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 16.sp,
+                                    lineHeight = 20.sp,
+                                    color = NewspaperColors.InkDark
+                                )
+                                Spacer(modifier = Modifier.height(3.dp))
+                                Text(
+                                    text = "${rel.author} · ${rel.publishedDisplay}",
+                                    fontFamily = EbGaramondFamily,
+                                    fontStyle = FontStyle.Italic,
+                                    fontSize = 13.sp,
+                                    color = NewspaperColors.InkMuted
+                                )
+                            }
                         }
                         if (idx < relatedPosts.lastIndex) {
                             HorizontalDivider(color = NewspaperColors.RuleLight, thickness = 0.6.dp)

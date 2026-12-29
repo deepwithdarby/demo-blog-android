@@ -9,6 +9,7 @@ data class BlogPost(
     val publishedIso: String,
     val updatedIso: String,
     val publishedDisplay: String,
+    val monthYearDisplay: String,
     val labels: List<String>,
     val thumbnailUrl: String?,
     val permalink: String,
@@ -27,16 +28,41 @@ data class BlogPage(
     val permalink: String
 )
 
+data class SocialLink(
+    val name: String,
+    val url: String
+)
+
+data class SiteMetadata(
+    val kicker: String = "THE DAILY CHRONICLE & JOURNAL",
+    val welcomeTitle: String = "",
+    val welcomeBody: String = "",
+    val editorialNoteTitle: String = "EDITORIAL NOTE",
+    val editorialNoteBody: String = "",
+    val authorName: String = "",
+    val authorPhotoUrl: String? = null,
+    val authorProfileUrl: String? = null,
+    val customCategoryThumbs: Map<String, String> = emptyMap(),
+    val socialLinks: List<SocialLink> = emptyList()
+)
+
 data class BlogFeedSnapshot(
     val blogTitle: String,
     val blogSubtitle: String,
     val posts: List<BlogPost>,
     val pages: List<BlogPage>,
+    val siteMetadata: SiteMetadata = SiteMetadata(),
     val syncedAtMillis: Long
 )
 
-data class CategoryCount(
+data class CategoryCardItem(
     val name: String,
+    val count: Int,
+    val thumbnailUrl: String?
+)
+
+data class ArchiveGroup(
+    val monthYear: String,
     val count: Int
 )
 
