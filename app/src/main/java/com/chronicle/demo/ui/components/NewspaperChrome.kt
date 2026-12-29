@@ -226,8 +226,7 @@ fun NewspaperNavBar(
     }
 }
 
-// Tightly hugs the image's exact aspect ratio (matches CSS: width: fit-content; max-width: 100%; margin: 0 auto)
-// Zero cropping AND zero empty left/right pillarbox bars for portrait, square, or landscape photos!
+// Fills 100% of available width with natural aspect ratio — zero cropping, zero empty bars, never tiny!
 @Composable
 fun FramedNewspaperImage(
     url: String,
@@ -242,18 +241,14 @@ fun FramedNewspaperImage(
         if (vintageFilter) vintageNewspaperPhotoFilter() else null
     }
     Box(
-        modifier = modifier,
+        modifier = modifier
+            .border(1.dp, NewspaperColors.RuleColor, RectangleShape)
+            .padding(4.dp)
+            .background(NewspaperColors.PaperAlt)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         contentAlignment = Alignment.Center
     ) {
-        Box(
-            modifier = Modifier
-                .wrapContentSize()
-                .border(1.dp, NewspaperColors.RuleColor, RectangleShape)
-                .padding(4.dp)
-                .background(NewspaperColors.PaperAlt)
-                .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
-            contentAlignment = Alignment.Center
-        ) {
+        if (height != null) {
             AsyncImage(
                 model = url,
                 contentDescription = contentDescription,
@@ -261,10 +256,17 @@ fun FramedNewspaperImage(
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
                     .wrapContentWidth()
-                    .then(
-                        if (height != null) Modifier.height(height)
-                        else Modifier.wrapContentHeight().heightIn(max = maxHeight)
-                    )
+                    .height(height)
+            )
+        } else {
+            AsyncImage(
+                model = url,
+                contentDescription = contentDescription,
+                colorFilter = filter,
+                contentScale = ContentScale.FillWidth,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .wrapContentHeight()
             )
         }
     }
