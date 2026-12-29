@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">Demo</string>
+    <string name="blog_base_url">https://cjcjchchccu.blogspot.com</string>
+    <string name="masthead_kicker">THE DAILY CHRONICLE &amp; JOURNAL</string>
+    <string name="edition_vol">VOL. CXXIV, NO. 4</string>
+    <string name="welcome_title">WELCOME TO MY WEBSITE</string>
+    <string name="welcome_body">Welcome to this personal journal and editorial chronicle. Here you will find essays, dispatches, photography, and reflections curated in the spirit of classic print journalism.</string>
+</resources>

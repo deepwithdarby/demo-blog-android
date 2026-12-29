@@ -1,0 +1,28 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Classic double-line editorial frame -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#2C2722"
+        android:strokeWidth="2.2"
+        android:pathData="M24,24h60v60h-60z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#2C2722"
+        android:strokeWidth="1.0"
+        android:pathData="M28,28h52v52h-52z" />
+    <!-- Classic serif capital D -->
+    <path
+        android:fillColor="#161310"
+        android:pathData="M39,37h15c10.5,0 17,6.2 17,17s-6.5,17 -17,17h-15v-34zM47.5,43v22h6.2c6.2,0 9.8,-4 9.8,-11s-3.6,-11 -9.8,-11h-6.2z" />
+    <!-- Subtle editorial horizontal accents -->
+    <path
+        android:fillColor="#6B4423"
+        android:pathData="M35,34h38v1.5h-38z" />
+    <path
+        android:fillColor="#6B4423"
+        android:pathData="M35,72.5h38v1.5h-38z" />
+</vector>
